@@ -1,0 +1,270 @@
+{
+  "username": "N-VenZ13",
+  "handle": "VENZ_13",
+  "name": "Novendri",
+  "title": "SOFTWARE DEV",
+  "location": "PALEMBANG, ID",
+  "className": "Web Developer",
+  "typing": [
+    "Junior Web Developer",
+    "Laravel / PHP / MySQL main build",
+    "IoT & Computer Vision side quests",
+    "Open to work - let's build something!"
+  ],
+  "statusLog": [
+    "Exploring new frameworks...",
+    "Open to work",
+    "Coffee level: 85%",
+    "Defeating bugs since 2023",
+    "System running smoothly."
+  ],
+  "dialogue": [
+    "\"Greetings, Traveler.\"",
+    "I'm Novendri, a Junior Web Developer from Palembang, Indonesia.",
+    "Main class: Backend & Web (Laravel, PHP, MySQL). Side quests: IoT and Computer Vision.",
+    "D3 Manajemen Informatika @ Politeknik Negeri Sriwijaya - GPA 3.90.",
+    "BNSP Certified: Junior Web Developer.",
+    "Currently accepting new quests and party invites. [ OPEN TO WORK ]"
+  ],
+  "socials": [
+    {
+      "label": "PORTFOLIO",
+      "icon": "globe",
+      "url": "https://venz13.com"
+    },
+    {
+      "label": "LINKEDIN",
+      "icon": "linkedin",
+      "url": "https://www.linkedin.com/in/novendri-noven"
+    },
+    {
+      "label": "EMAIL",
+      "icon": "gmail",
+      "url": "mailto:novendriplg@gmail.com"
+    },
+    {
+      "label": "INSTAGRAM",
+      "icon": "instagram",
+      "url": "https://www.instagram.com/n_venz_13"
+    }
+  ],
+  "inventory": [
+    {
+      "title": "MAIN CLASS // WEB & BACKEND",
+      "rarity": "legendary",
+      "items": [
+        [
+          "laravel",
+          "Laravel"
+        ],
+        [
+          "php",
+          "PHP"
+        ],
+        [
+          "mysql",
+          "MySQL"
+        ],
+        [
+          "javascript",
+          "JS"
+        ],
+        [
+          "html5",
+          "HTML"
+        ],
+        [
+          "css",
+          "CSS"
+        ],
+        [
+          "tailwindcss",
+          "Tailwind"
+        ],
+        [
+          "bootstrap",
+          "Bootstrap"
+        ],
+        [
+          "alpinedotjs",
+          "Alpine"
+        ],
+        [
+          "leaflet",
+          "Leaflet"
+        ],
+        [
+          "react",
+          "React"
+        ]
+      ]
+    },
+    {
+      "title": "SIDE CLASS // IoT",
+      "rarity": "rare",
+      "items": [
+        [
+          "arduino",
+          "Arduino"
+        ],
+        [
+          "espressif",
+          "ESP32"
+        ],
+        [
+          "raspberrypi",
+          "Rasp Pi"
+        ],
+        [
+          "mqtt",
+          "MQTT"
+        ]
+      ]
+    },
+    {
+      "title": "SIDE CLASS // MOBILE",
+      "rarity": "rare",
+      "items": [
+        [
+          "kotlin",
+          "Kotlin"
+        ],
+        [
+          "openjdk",
+          "Java"
+        ],
+        [
+          "jetpackcompose",
+          "Compose"
+        ],
+        [
+          "androidstudio",
+          "Android"
+        ]
+      ]
+    },
+    {
+      "title": "SIDE CLASS // AI & VISION",
+      "rarity": "rare",
+      "items": [
+        [
+          "python",
+          "Python"
+        ],
+        [
+          "opencv",
+          "OpenCV"
+        ],
+        [
+          "ultralytics",
+          "YOLO"
+        ],
+        [
+          "tensorflow",
+          "TF"
+        ],
+        [
+          "pytorch",
+          "PyTorch"
+        ]
+      ]
+    },
+    {
+      "title": "TOOLS",
+      "rarity": "rare",
+      "items": [
+        [
+          "git",
+          "Git"
+        ],
+        [
+          "github",
+          "GitHub"
+        ],
+        [
+          "chartdotjs",
+          "Chart.js"
+        ]
+      ]
+    }
+  ],
+  "abilities": [
+    "REST API",
+    "MVC Architecture",
+    "OOP",
+    "Role-Based Access Control",
+    "K-Means Clustering",
+    "Decision Support System",
+    "Deep Learning"
+  ],
+  "passives": [
+    "Problem Solving",
+    "Analytical Thinking",
+    "Leadership",
+    "Teamwork",
+    "Communication",
+    "Continuous Learning"
+  ],
+  "quests": [
+    {
+      "id": "01",
+      "icon": "trophy",
+      "title": "SIPATEN",
+      "subtitle": "Performance DSS / BPS Muara Enim",
+      "desc": "Multi-rater employee evaluation that blends peer, leader, SKP and discipline data, ranked with the SAW algorithm. 4-role RBAC and live progress monitoring.",
+      "tags": [
+        "Laravel",
+        "Tailwind",
+        "Alpine.js",
+        "MySQL"
+      ],
+      "repo": "pegawai-teladan"
+    },
+    {
+      "id": "02",
+      "icon": "map",
+      "title": "WebGIS PALI",
+      "subtitle": "Welfare Map + ML / BPS PALI",
+      "desc": "Drill-down village welfare map with K-Means clustering hand-coded in PHP, smart Excel import, policy insights and an approval-locked PDF report flow.",
+      "tags": [
+        "Laravel",
+        "Leaflet.js",
+        "K-Means",
+        "Alpine.js"
+      ],
+      "repo": "clustering-pali"
+    },
+    {
+      "id": "03",
+      "icon": "thermo",
+      "title": "Smart Env Monitor",
+      "subtitle": "ESP32 + Laravel API + Android",
+      "desc": "Temperature & humidity monitoring (DHT22, MAX6675) with relay automation, a Laravel REST API and a Jetpack Compose app with live gauges and history.",
+      "tags": [
+        "ESP32",
+        "Laravel",
+        "Kotlin",
+        "Compose"
+      ],
+      "repo": "FullStackDhtApp"
+    },
+    {
+      "id": "04",
+      "icon": "bolt",
+      "title": "Smart Power Monitor",
+      "subtitle": "IoT Power Control / Allbright",
+      "desc": "Real-time voltage, current, kWh and cost tracking (PZEM-004T) with remote relay control, Chart.js history and tiered email alerts.",
+      "tags": [
+        "ESP32",
+        "Laravel 12",
+        "Chart.js",
+        "SMTP"
+      ],
+      "repo": "SistemMonitoringListrik"
+    }
+  ],
+  "stats": {
+    "excludeLanguages": [],
+    "topLanguages": 6
+  }
+}

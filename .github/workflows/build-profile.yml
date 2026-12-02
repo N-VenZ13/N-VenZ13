@@ -1,0 +1,52 @@
+name: Build 8-bit Profile
+
+on:
+  push:
+    branches: [main, master]
+  schedule:
+    - cron: "17 17 * * *" # setiap hari ~00:17 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-profile
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 1) header, dialog, inventory, kartu quest, tombol, statistik
+      - name: Build SVG assets
+        run: node scripts/build.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_USER: ${{ github.repository_owner }}
+
+      # 2) ular pemakan grafik kontribusi (warna disamakan dengan tema)
+      - name: Generate snake
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/snake.svg?palette=github-dark&color_snake=#00ff00&color_dots=#112240,#0e4429,#006d32,#26a641,#39ff14
+
+      # 3) semua file di dist/ dikirim ke branch "output" dalam SATU langkah,
+      #    jadi tidak ada workflow yang saling menimpa
+      - name: Publish to output branch
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+          commit_message: "chore: rebuild profile assets"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
