@@ -27,18 +27,48 @@ const VT = "VT323, monospace";
 const wPX = (s, size) => [...s].length * size;
 const wVT = (s, size) => [...s].length * size * 0.4;
 
-const b64 = f => fs.readFileSync(path.join(ROOT, 'assets/fonts', f)).toString('base64');
-const FONT_CSS = `@font-face{font-family:'Press Start 2P';src:url(data:font/woff2;base64,${b64('press-start-2p.woff2')}) format('woff2')}
-@font-face{font-family:VT323;src:url(data:font/woff2;base64,${b64('vt323.woff2')}) format('woff2')}`;
-
-function fontCss(src) {
-  const [px, vt] = FONT_CSS.split('\n');
-  return (src.includes('class="px') ? px : '') + (src.includes('class="vt') ? vt : '');
+// Text is converted to glyph paths (assets/glyphs.json) so every SVG renders
+// identically everywhere, even where embedded fonts are blocked
+// (e.g. opening the raw .svg on raw.githubusercontent.com).
+const GLY = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/glyphs.json'), 'utf8'));
+const decode = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const attrs = s => { const o = {}; for (const m of s.matchAll(/([\w:-]+)="([^"]*)"/g)) o[m[1]] = m[2]; return o; };
+function textToPaths(src, used) {
+  return src.replace(/<text\b([^>]*)>([\s\S]*?)<\/text>/g, (_, a, inner) => {
+    const A = attrs(a);
+    const f0 = (A.class || '').includes('px') ? 'px' : 'vt';
+    const segs = [];
+    for (const m of inner.matchAll(/<tspan\b([^>]*)>([\s\S]*?)<\/tspan>|([^<]+)/g)) {
+      if (m[3] !== undefined) segs.push({ t: decode(m[3]), font: f0, size: +A['font-size'], fill: A.fill });
+      else { const T = attrs(m[1]); segs.push({ t: decode(m[2]), font: T.class ? (T.class.includes('px') ? 'px' : 'vt') : f0, size: +(T['font-size'] || A['font-size']), fill: T.fill || A.fill }); }
+    }
+    const adv = s => s.size * GLY[s.font].adv / GLY[s.font].upm;
+    let total = segs.reduce((a, s) => a + [...s.t].length * adv(s), 0);
+    let sx = 1;
+    if (A.textLength) { sx = +A.textLength / total; total = +A.textLength; }
+    let x = +A.x; const y = +A.y;
+    if (A['text-anchor'] === 'end') x -= total; else if (A['text-anchor'] === 'middle') x -= total / 2;
+    let out = '';
+    for (const s of segs) {
+      const k = s.size / GLY[s.font].upm; let g = '';
+      for (const ch of s.t) {
+        if (ch !== ' ' && GLY[s.font].glyphs[ch]) {
+          const id = `${s.font}${ch.codePointAt(0)}`; used.add(id);
+          g += `<use href="#${id}" xlink:href="#${id}" transform="translate(${x.toFixed(1)} ${y}) scale(${(k * sx).toFixed(4)} ${k.toFixed(4)})"/>`;
+        }
+        x += adv(s) * sx;
+      }
+      out += `<g fill="${s.fill || C.white}">${g}</g>`;
+    }
+    const cls = (A.class || '').split(' ').filter(c => c !== 'px' && c !== 'vt').join(' ');
+    return `<g${cls ? ` class="${cls}"` : ''}>${out}</g>`;
+  });
 }
+const glyphDefs = used => [...used].map(id => `<path id="${id}" d="${GLY[id.slice(0, 2)].glyphs[String.fromCodePoint(+id.slice(2))]}"/>`).join('');
+
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const BASE_CSS = `
-.px{font-family:${PX}}.vt{font-family:${VT}}
 .blink{animation:blink 1.1s steps(1,end) infinite}
 @keyframes blink{0%{opacity:1}50%{opacity:0}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}.cover{display:none}.alt{display:none}}`;
@@ -48,11 +78,13 @@ const DEFS = `
 <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="${C.line}" stroke-width="1" opacity=".45"/></pattern>`;
 
 function svg(w, h, body, css = '', title = '') {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}">
+  const used = new Set();
+  const paths = textToPaths(body, used);
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(title)}">
 <title>${esc(title)}</title>
-<style>${fontCss(body + css)}${BASE_CSS}${css}</style>
-<defs>${DEFS}</defs>
-${body}
+<style>${BASE_CSS}${css}</style>
+<defs>${DEFS}${glyphDefs(used)}</defs>
+${paths}
 </svg>`;
 }
 
@@ -126,6 +158,175 @@ function sprite(x, y, px, { rows = SPRITE.rows } = {}) {
   return `<g shape-rendering="crispEdges">${s}</g>`;
 }
 
+// ---------------------------------------------------------------- AVATAR MODES
+// Layers are drawn in sprite pixel coordinates (56 x 71) and mapped by avatar().
+const OUTLINE = SPRITE.palette.indexOf('#030a14');
+const isBody = (x, y) => { const r = SPRITE.rows[y]; if (!r || x < 0 || x >= r.length) return false; const c = r[x]; return c !== '.' && c.charCodeAt(0) - 97 !== OUTLINE; };
+const isAny = (x, y) => { const r = SPRITE.rows[y]; return !!r && x >= 0 && x < r.length && r[x] !== '.'; };
+const JAG = [0, 1, 1, 0, -1, 0, 1, 0];
+
+// a layer = Map("x,y" -> color)
+function layer() { const m = new Map(); m.put = (x, y, c) => m.set(`${x},${y}`, c); return m; }
+function stamp(L, x0, y0, rows, pal) {
+  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.' && pal[ch]) L.put(x0 + i, y0 + j, pal[ch]); }));
+}
+
+function demonLayers() {
+  const front = layer(), back = layer(), back2 = layer();
+  const K = '#070b08', K2 = '#12301b', RIM = '#0f7a33', G = '#00ff00', L = '#eaffea', W = '#e8ffe8';
+  for (let y = 13; y <= 40; y++) {
+    const b = 32 + JAG[y % JAG.length];
+    for (let x = b; x < 56; x++) {
+      if (!isBody(x, y) || (y >= 37 && x >= 40)) continue;
+      let c = (x + 2 * y) % 7 === 0 ? K2 : K;
+      if (x === b) c = G;
+      else if (!isBody(x + 1, y)) c = RIM;
+      front.put(x, y, c);
+    }
+  }
+  // cracks spreading into the human half
+  [[31, 19], [30, 20], [30, 21], [29, 22], [31, 28], [30, 29], [29, 29], [28, 30], [31, 38], [30, 39], [31, 15], [30, 14]].forEach(([x, y]) => isBody(x, y) && front.put(x, y, G));
+  // glowing slanted eye
+  stamp(front, 34, 23, ['......g', '...gggg', 'gglllg.', '.gggg..'], { g: G, l: L });
+  // jagged grin
+  stamp(front, 31, 33, ['............gg', '..........ggwg', 'gggggggggggwwg', 'gwkwkwkwkwkwg.', 'gkwkwkwkwkwg..', '.gggggggggg...'], { g: G, w: W, k: '#000000' });
+  // horn
+  stamp(front, 39, 0, ['.......g', '......gk', '......gk', '.....gkk', '.....gk.', '....gkk.', '....gk..', '...gkk..', '...gkk..', '..gkkk..', '..gkkk..', '.gkkkk..'], { g: G, k: K });
+  // flickering aura (two frames) behind the silhouette
+  for (let x = 14; x < 56; x++) {
+    let top = -1; for (let y = 0; y < 45; y++) if (isAny(x, y)) { top = y; break; }
+    if (top < 0) continue;
+    const h1 = 1 + ((x * 7) % 4), h2 = 1 + ((x * 5 + 2) % 4);
+    for (let k = 1; k <= h1; k++) back.put(x, top - k, k === h1 ? '#0a5c24' : '#0f9e3a');
+    for (let k = 1; k <= h2; k++) back2.put(x, top - k, k === h2 ? '#0a5c24' : '#0f9e3a');
+  }
+  for (let y = 8; y < 44; y++) {
+    let right = -1; for (let x = 55; x >= 28; x--) if (isAny(x, y)) { right = x; break; }
+    if (right < 0) continue;
+    const h1 = (y * 3) % 3 + 1, h2 = (y * 5 + 1) % 3 + 1;
+    for (let k = 1; k <= h1; k++) back.put(right + k, y, '#0f9e3a');
+    for (let k = 1; k <= h2; k++) back2.put(right + k, y, '#0f9e3a');
+  }
+  // chain across the body
+  const chain = layer();
+  for (let i = 0; i < 15; i++) {
+    const x = -2 + i * 4, y = 64 - Math.round(i * 1.1);
+    if (i % 2) stamp(chain, x, y, ['.###.', '#...#', '.###.'], { '#': G });
+    else stamp(chain, x, y, ['.###.', '#.#.#', '.###.'], { '#': '#0fbf45' });
+  }
+  return { front, back, back2, chain };
+}
+
+function angelLayers() {
+  const front = layer(), wing = layer(), halo = layer();
+  const P = '#dfe9f7', P2 = '#c4d3ee', SH = '#9fb2dc', EDGE = '#7088c2', C1 = '#5fd4ff', WH = '#ffffff';
+  for (let y = 18; y <= 40; y++) {
+    const b = 31 + JAG[(y + 3) % JAG.length];
+    for (let x = 0; x <= b; x++) {
+      if (!isBody(x, y) || (y >= 39 && x <= 24)) continue;
+      let c = (x * 2 + y) % 6 === 0 ? P2 : P;
+      if (x === b) c = EDGE;
+      else if (!isBody(x - 1, y)) c = SH;
+      front.put(x, y, c);
+    }
+  }
+  stamp(front, 22, 22, ['.bbbbbbb'], { b: EDGE });
+  stamp(front, 23, 24, ['.cccc.', 'cwwwwc', '.cccc.'], { c: C1, w: WH });
+  stamp(front, 21, 31, ['ss..', '.ss.'], { s: '#c8a2c8' });
+  [[26, 28], [26, 29], [25, 30], [26, 31], [26, 32]].forEach(([x, y]) => front.put(x, y, EDGE));
+  stamp(front, 24, 35, ['b.....', '.bbbbb'], { b: EDGE });
+  [[22, 18], [23, 17], [24, 17]].forEach(([x, y]) => isBody(x, y) && front.put(x, y, '#e9c46a')); // little gold filigree
+  // halo
+  stamp(halo, 21, 0, ['....############....', '..##............##..', '....############....'], { '#': '#f4f8ff' });
+  stamp(halo, 21, 3, ['.....##########.....'], { '#': '#6f84bd' });
+  // wing (left, behind the body) - layered feathers, inspired by pixel angel wings
+  stamp(wing, -2, 21, [
+    'oo....................',
+    'oWo...................',
+    'oWWoo.................',
+    '.oWaWoo...............',
+    '.oWaaWWoo.............',
+    '..oWaaaWWoo...........',
+    '..oWaaaaaWWoo.........',
+    '...oaaaaaaaaWWoo......',
+    '...oaabaaaaaaaaWWoo...',
+    '....oabbaaaaaaaaaaWo..',
+    '....oabbbaaaaaaaaaaWo.',
+    '.....obbcbbaaaaaaaaaWo',
+    '.....oobcbbbbaaaaaaaWo',
+    '......obcbcbbbbaaaaaWo',
+    '......oocbcbcbbbbaaaao',
+    '.......ocbcbcbbbbbbaao',
+    '.......oocccbcbcbbbbbo',
+    '........occcccbcbcbbbo',
+    '........oocccccbcbcbbo',
+    '.........occ.occcbcbco',
+    '.........oo..oocccbcco',
+    '..............occ.occo',
+    '..............oo...ooo'], { o: '#1a2350', W: '#ffffff', a: P, b: '#b4c6ea', c: '#7f95cf' });
+  return { front, wing, halo };
+}
+
+const DEMON = demonLayers(), ANGEL = angelLayers();
+const ANGEL_C = '#a9c4ff';
+
+// Mode timeline (seconds)
+const PHASES = [['h', 2.4], ['g', 0.35], ['d', 3.4], ['g', 0.35], ['h', 1.2], ['g', 0.35], ['a', 3.4], ['g', 0.35]];
+const CYCLE = PHASES.reduce((a, p) => a + p[1], 0);
+function modeCss() {
+  const vis = mode => {
+    let t = 0, k = [];
+    for (const [m, d] of PHASES) { k.push(`${(t / CYCLE * 100).toFixed(2)}%{opacity:${mode.includes(m) ? 1 : 0}}`); t += d; }
+    return `@keyframes M${mode}{${k.join('')}100%{opacity:${mode.includes(PHASES[PHASES.length - 1][0]) ? 1 : 0}}}.M${mode}{opacity:${mode.includes('h') ? 1 : 0};animation:M${mode} ${CYCLE}s steps(1,end) infinite}`;
+  };
+  // jitter only during glitch phases
+  let t = 0, j = [];
+  for (const [m, d] of PHASES) {
+    const a = t / CYCLE * 100;
+    if (m === 'g') j.push(`${a.toFixed(2)}%{transform:translate(-6px,0)}${((t + d / 3) / CYCLE * 100).toFixed(2)}%{transform:translate(5px,-2px)}${((t + 2 * d / 3) / CYCLE * 100).toFixed(2)}%{transform:translate(-2px,2px)}`);
+    else j.push(`${a.toFixed(2)}%{transform:translate(0,0)}`);
+    t += d;
+  }
+  return ['h', 'd', 'a', 'g', 'hg'].map(vis).join('') +
+    `@keyframes JIT{${j.join('')}100%{transform:translate(0,0)}}.JIT{animation:JIT ${CYCLE}s steps(1,end) infinite}
+@keyframes FL{0%{opacity:1}50%{opacity:0}}.FL1{animation:FL .5s steps(1,end) infinite}.FL2{animation:FL .5s steps(1,end) -.25s infinite}
+@keyframes RISE{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-40px);opacity:0}}.RISE{animation:RISE 1.6s linear infinite}
+@keyframes TW{0%,100%{opacity:.15}50%{opacity:1}}.TW{animation:TW 1.4s steps(3,end) infinite}
+@keyframes HB{0%{transform:translateY(0)}50%{transform:translateY(-3px)}}.HB{animation:HB 1.2s steps(1,end) infinite}`;
+}
+
+function drawLayer(L, map) {
+  let s = '';
+  for (const [k, c] of L) { const [x, y] = k.split(',').map(Number); const r = map(x, y); if (r) s += `<rect x="${r[0].toFixed(1)}" y="${r[1].toFixed(1)}" width="${(r[2] + 0.05).toFixed(2)}" height="${(r[2] + 0.05).toFixed(2)}" fill="${c}"/>`; }
+  return `<g shape-rendering="crispEdges">${s}</g>`;
+}
+
+// x,y = where sprite pixel (cx0,cy0) lands; crop = [cx0, cy0, cw, ch]
+function avatar(x, y, px, crop = [0, 0, SPRITE.w, SPRITE.h], { wing = true } = {}) {
+  const [cx0, cy0, cw, ch] = crop;
+  const map = (sx, sy) => (sx < cx0 - 22 || sy < cy0 - 8 || sx >= cx0 + cw + 8 || sy >= cy0 + ch) ? null : [x + (sx - cx0) * px, y + (sy - cy0) * px, px];
+  const rows = SPRITE.rows.slice(cy0, cy0 + ch).map(r => r.slice(cx0, cx0 + cw));
+  const sparkles = [[-4, 10], [8, 4], [50, 14], [54, 34], [2, 40], [46, 2]].map(([sx, sy], i) => {
+    const r = map(sx, sy); if (!r) return '';
+    return `<g class="TW" style="animation-delay:-${i * 0.37}s" fill="#dff3ff"><rect x="${r[0]}" y="${r[1] - px}" width="${px}" height="${px * 3}"/><rect x="${r[0] - px}" y="${r[1]}" width="${px * 3}" height="${px}"/></g>`;
+  }).join('');
+  const particles = [[36, 10], [44, 18], [48, 30], [40, 4], [52, 24], [30, 2]].map(([sx, sy], i) => {
+    const r = map(sx, sy); if (!r) return '';
+    return `<rect class="RISE" style="animation-delay:-${(i * 0.27).toFixed(2)}s" x="${r[0]}" y="${r[1]}" width="${px}" height="${px}" fill="${C.green}"/>`;
+  }).join('');
+  const glitchBars = [[8, 6, 24], [20, 3, 40], [38, 2, 18], [52, 4, 30]].map(([sy, h, w], i) => {
+    const r = map(cx0 + (i * 9) % 20, cy0 + Math.min(sy, ch - 4)); if (!r) return '';
+    return `<rect x="${r[0]}" y="${r[1]}" width="${w * px}" height="${h * px}" fill="${i % 2 ? '#a9c4ff' : C.green}" opacity=".75"/>`;
+  }).join('');
+  return `
+<g class="Md"><g class="FL1">${drawLayer(DEMON.back, map)}</g><g class="FL2">${drawLayer(DEMON.back2, map)}</g></g>
+${wing ? `<g class="Ma"><g class="HB">${drawLayer(ANGEL.wing, map)}</g>${sparkles}</g>` : ''}
+<g class="JIT">${sprite(x, y, px, { rows })}
+<g class="Md">${drawLayer(DEMON.front, map)}${drawLayer(DEMON.chain, map)}${particles}</g>
+<g class="Ma">${drawLayer(ANGEL.front, map)}<g class="HB">${drawLayer(ANGEL.halo, map)}</g></g>
+<g class="Mg">${glitchBars}</g></g>`;
+}
+
 function wrap(text, maxChars) {
   const words = text.split(' '); const lines = []; let cur = '';
   for (const w of words) {
@@ -158,7 +359,7 @@ function header() {
   const tick = cfg.statusLog.map(s => `>  ${s}`).join('     |     ') + '     |     ';
   const tickW = wVT(tick, 20);
   css += `@keyframes tk{to{transform:translateX(-${tickW}px)}}.tk{animation:tk ${Math.round(tickW / 40)}s linear infinite}
-@keyframes bob{0%{transform:translateY(0)}50%{transform:translateY(-4px)}}.bob{animation:bob 1.2s steps(1,end) infinite}`;
+@keyframes bob{0%{transform:translateY(0)}50%{transform:translateY(-4px)}}.bob{animation:bob 1.2s steps(1,end) infinite}` + modeCss();
 
   // avatar frame
   const fx = 566, fy = 70, fw = 244, fh = 282, px = 4;
@@ -187,17 +388,24 @@ ${typing}
 <g class="blink">${bitmap(PIX.play, 24, 304, 2.4, C.yellow)}<text x="44" y="320" class="px" font-size="11" fill="${C.yellow}">PRESS START</text></g>
 <text x="210" y="320" class="vt" font-size="20" fill="${C.grayDark}">scroll down to begin the adventure</text>
 
-<rect x="${fx - 10}" y="${fy + 8}" width="${fw}" height="${fh}" fill="none" stroke="${C.green}" stroke-width="2" opacity=".35" transform="rotate(4 ${fx + fw / 2} ${fy + fh / 2})"/>
+<g class="Mhg"><rect x="${fx - 10}" y="${fy + 8}" width="${fw}" height="${fh}" fill="none" stroke="${C.green}" stroke-width="2" opacity=".35" transform="rotate(4 ${fx + fw / 2} ${fy + fh / 2})"/></g>
+<g class="Md"><rect x="${fx - 10}" y="${fy + 8}" width="${fw}" height="${fh}" fill="none" stroke="${C.green}" stroke-width="3" opacity=".8" transform="rotate(4 ${fx + fw / 2} ${fy + fh / 2})"/></g>
+<g class="Ma"><rect x="${fx - 10}" y="${fy + 8}" width="${fw}" height="${fh}" fill="none" stroke="${ANGEL_C}" stroke-width="3" opacity=".8" transform="rotate(-4 ${fx + fw / 2} ${fy + fh / 2})"/></g>
 <rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="${C.panel}"/>
+<g class="Md">${[0, 1, 2, 3, 4].map(i => `<rect x="${fx + 20 + i * 18}" y="${fy + 10 + i * 18}" width="${fw - 40 - i * 36}" height="${fh - 20 - i * 36}" fill="${C.green}" opacity=".06"/>`).join('')}<rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="#04150b" opacity=".55"/></g>
+<g class="Ma"><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="#0b1035"/>${[0, 1, 2, 3, 4].map(i => `<rect x="${fx + 20 + i * 18}" y="${fy + 10 + i * 18}" width="${fw - 40 - i * 36}" height="${fh - 20 - i * 36}" fill="#dfe9f7" opacity=".05"/>`).join('')}</g>
 <rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="url(#grid)"/>
 <clipPath id="fr"><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}"/></clipPath>
-<g clip-path="url(#fr)"><g class="bob">${sprite(spX, spY, px)}</g>
-<rect x="${fx}" y="${fy + fh - 34}" width="${fw}" height="34" fill="${C.deep}" opacity=".85"/>
-<text x="${fx + 12}" y="${fy + fh - 12}" class="px" font-size="9" fill="${C.white}">P1 ${esc(cfg.name.toUpperCase())}</text>
-${[0, 1, 2].map(i => bitmap(PIX.heart, fx + fw - 70 + i * 20, fy + fh - 24, 2.2, C.red)).join('')}
+<g clip-path="url(#fr)"><g class="bob">${avatar(spX, spY, px)}</g>
+<rect x="${fx}" y="${fy + fh - 34}" width="${fw}" height="34" fill="${C.deep}" opacity=".88"/>
+<g class="Mhg"><text x="${fx + 12}" y="${fy + fh - 12}" class="px" font-size="9" fill="${C.white}">P1 ${esc(cfg.name.toUpperCase())}</text>
+${[0, 1, 2].map(i => bitmap(PIX.heart, fx + fw - 70 + i * 20, fy + fh - 24, 2.2, C.red)).join('')}</g>
+<g class="Md"><text x="${fx + 12}" y="${fy + fh - 12}" class="px" font-size="9" fill="${C.green}">DEMON MODE</text><text x="${fx + fw - 12}" y="${fy + fh - 11}" text-anchor="end" class="vt" font-size="18" fill="${C.green}">ATK +999</text></g>
+<g class="Ma"><text x="${fx + 12}" y="${fy + fh - 12}" class="px" font-size="9" fill="${ANGEL_C}">ANGEL MODE</text><text x="${fx + fw - 12}" y="${fy + fh - 11}" text-anchor="end" class="vt" font-size="18" fill="${ANGEL_C}">DEF +999</text></g>
 </g>
-<rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="none" stroke="${C.green}" stroke-width="3"/>
-<rect x="${fx - 2}" y="${fy - 14}" width="96" height="20" fill="${C.green}"/>
+<g class="Mhg"><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="none" stroke="${C.green}" stroke-width="3"/><rect x="${fx - 2}" y="${fy - 14}" width="96" height="20" fill="${C.green}"/></g>
+<g class="Md"><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="none" stroke="${C.green}" stroke-width="4"/><rect x="${fx - 2}" y="${fy - 14}" width="96" height="20" fill="${C.green}"/></g>
+<g class="Ma"><rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" fill="none" stroke="${ANGEL_C}" stroke-width="4"/><rect x="${fx - 2}" y="${fy - 14}" width="96" height="20" fill="${ANGEL_C}"/></g>
 <text x="${fx + 8}" y="${fy}" class="px" font-size="9" fill="${C.deep}">PLAYER 1</text>
 
 <rect y="${H - 36}" width="${W}" height="36" fill="${C.deep}"/><rect y="${H - 36}" width="${W}" height="1" fill="${C.green}" opacity=".5"/>
@@ -249,11 +457,11 @@ ${pixelBox(0, 18, W - 8, H - 26, { fill: C.deep, stroke: C.green })}
 <rect x="24" y="4" width="200" height="26" fill="${C.green}"/>
 <text x="36" y="23" class="px" font-size="10" fill="${C.deep}">NPC DIALOGUE</text>
 <rect x="28" y="52" width="${pw + 16}" height="${ph + 16}" fill="${C.panel}" stroke="${C.green}" stroke-width="2"/>
-${sprite(36, 60, 2.4, { rows: head })}
+<clipPath id="pc"><rect x="30" y="54" width="${pw + 12}" height="${ph + 12}"/></clipPath><g clip-path="url(#pc)">${avatar(36, 60, 2.4, [6, 0, 44, 40], { wing: false })}</g>
 <text x="${28 + (pw + 16) / 2}" y="${52 + ph + 40}" text-anchor="middle" class="px" font-size="9" fill="${C.yellow}">${esc(cfg.name.toUpperCase())}</text>
 ${txt}
 <g class="blink">${bitmap(PIX.down, W - 48, H - 32, 3, C.green)}</g>`;
-  return svg(W, H, body, css, cfg.dialogue.join(' '));
+  return svg(W, H, body, css + modeCss(), cfg.dialogue.join(' '));
 }
 
 // ---------------------------------------------------------------- SOCIAL BUTTON

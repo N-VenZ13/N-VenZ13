@@ -2,11 +2,10 @@
   8-BIT GITHUB PROFILE // VENZ_13
   Semua gambar dibuat otomatis oleh .github/workflows/build-profile.yml
   Untuk mengubah teks: edit profile.config.json lalu commit. Workflow akan build ulang.
+  <a> tanpa href = gambar tidak bisa diklik (GitHub tidak membungkusnya dengan link).
 -->
 
-<a href="https://venz13.com">
-  <img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/header.svg" width="100%" alt="VENZ_13 - Software Dev - Junior Web Developer">
-</a>
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/header.svg" width="100%" alt="VENZ_13 - Software Dev - Junior Web Developer"></a>
 
 <p align="center">
   <a href="https://venz13.com"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/btn-portfolio.svg" height="52" alt="Portfolio"></a>
@@ -16,27 +15,27 @@
 </p>
 
 <p align="center">
-  <img src="https://komarev.com/ghpvc/?username=N-VenZ13&label=PLAYERS%20VISITED&color=00ff00&style=flat-square" alt="Profile visitors">
+  <a><img src="https://komarev.com/ghpvc/?username=N-VenZ13&label=PLAYERS%20VISITED&color=00ff00&style=flat-square" alt="Profile visitors"></a>
 </p>
 
 <br>
 
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-profile.svg" width="100%" alt="Player Profile">
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/dialogue.svg" width="100%" alt="Greetings, Traveler. I'm Novendri, a Junior Web Developer from Palembang, Indonesia. Main class: Backend and Web (Laravel, PHP, MySQL). Side quests: IoT and Computer Vision. BNSP Certified Junior Web Developer. Open to work.">
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-profile.svg" width="100%" alt="Player Profile"></a>
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/dialogue.svg" width="100%" alt="Greetings, Traveler. I'm Novendri, a Junior Web Developer from Palembang, Indonesia. Main class: Backend and Web (Laravel, PHP, MySQL). Side quests: IoT and Computer Vision. BNSP Certified Junior Web Developer. Open to work."></a>
 
 <br><br>
 
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-stats.svg" width="100%" alt="Player Stats">
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/stats.svg" width="100%" alt="GitHub stats: level, contributions, streak and top languages">
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-stats.svg" width="100%" alt="Player Stats"></a>
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/stats.svg" width="100%" alt="GitHub stats: level, contributions, streak and top languages"></a>
 
 <br><br>
 
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-inventory.svg" width="100%" alt="Skill Inventory">
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/inventory.svg" width="100%" alt="Skills: Laravel, PHP, MySQL, JavaScript, HTML, CSS, Tailwind, Bootstrap, Alpine.js, Leaflet, React, Arduino, ESP32, Raspberry Pi, MQTT, Kotlin, Java, Jetpack Compose, Android, Python, OpenCV, YOLO, TensorFlow, PyTorch, Git, GitHub, Chart.js">
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-inventory.svg" width="100%" alt="Skill Inventory"></a>
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/inventory.svg" width="100%" alt="Skills: Laravel, PHP, MySQL, JavaScript, HTML, CSS, Tailwind, Bootstrap, Alpine.js, Leaflet, React, Arduino, ESP32, Raspberry Pi, MQTT, Kotlin, Java, Jetpack Compose, Android, Python, OpenCV, YOLO, TensorFlow, PyTorch, Git, GitHub, Chart.js"></a>
 
 <br><br>
 
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-quests.svg" width="100%" alt="Active Quests">
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-quests.svg" width="100%" alt="Active Quests"></a>
 
 <p align="center">
   <a href="https://github.com/N-VenZ13/pegawai-teladan"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/quest-01.svg" width="49%" alt="SIPATEN - 360-degree performance decision support system"></a>
@@ -49,14 +48,14 @@
 
 <br>
 
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-snake.svg" width="100%" alt="Snake.exe">
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-snake.svg" width="100%" alt="Snake.exe"></a>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/snake.svg" width="100%" alt="Snake eating the contribution graph">
+  <a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/snake.svg" width="100%" alt="Snake eating the contribution graph"></a>
 </p>
 
 <br>
 
-<img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/footer.svg" width="100%" alt="Thanks for playing!">
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/footer.svg" width="100%" alt="Thanks for playing!"></a>
 
 <details>
 <summary><b>Text version</b> (for screen readers and copy-paste)</summary>
