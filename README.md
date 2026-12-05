@@ -48,10 +48,13 @@
 
 <br>
 
-<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-snake.svg" width="100%" alt="Snake.exe"></a>
-<p align="center">
-  <a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/snake.svg" width="100%" alt="Snake eating the contribution graph"></a>
-</p>
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/title-arcade.svg" width="100%" alt="Arcade Zone"></a>
+
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/platformer.svg" width="100%" alt="Platformer: Novendri runs through a year of weekly contributions and collects coins"></a>
+
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/invaders.svg" width="100%" alt="Contribution Invaders: every active day is an alien, the ship shoots them all"></a>
+
+<a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/snake.svg" width="100%" alt="Snake eating the contribution graph"></a>
 
 <br>
 

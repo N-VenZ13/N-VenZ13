@@ -551,10 +551,15 @@ ${vectorIcon(slug, x + 15, yy + 15, 28)}
 // ---------------------------------------------------------------- STATS
 async function fetchStats() {
   if (MOCK) {
-    const days = []; const now = Date.now();
-    for (let i = 364; i >= 0; i--) days.push({ date: new Date(now - i * 864e5).toISOString().slice(0, 10), contributionCount: (i % 7 === 3 || i < 6) ? 0 + (i < 6 ? 2 : 0) : (i * 7919) % 5 });
+    const days = []; const now = Date.now(); let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 364; i >= 0; i--) {
+      const busy = (i > 20 && i < 70) || (i > 150 && i < 185) || i < 8; // a few project sprints
+      const n = rnd() < (busy ? 0.55 : 0.08) ? 1 + Math.floor(rnd() * (busy ? 7 : 3)) : 0;
+      days.push({ date: new Date(now - i * 864e5).toISOString().slice(0, 10), contributionCount: n });
+    }
     return {
-      login: cfg.username, repos: 14, stars: 9, followers: 12, commits: 412, prs: 18, issues: 6, total: days.reduce((a, d) => a + d.contributionCount, 0), days,
+      login: cfg.username, repos: 14, stars: 9, followers: 12, commits: 94, prs: 4, issues: 2, total: days.reduce((a, d) => a + d.contributionCount, 0), days,
       langs: [['PHP', 'Hack', 41], ['Blade', 'Blade', 22], ['JavaScript', 'JS', 14], ['Kotlin', 'Kotlin', 9], ['C++', 'C++', 8], ['Python', 'Py', 6]].map(([n, , p]) => ({ name: n, pct: p, color: { PHP: '#4F5D95', Blade: '#f7523f', JavaScript: '#f1e05a', Kotlin: '#A97BFF', 'C++': '#f34b7d', Python: '#3572A5' }[n] })),
     };
   }
@@ -650,6 +655,311 @@ function footer() {
   return svg(W, H, body, css, 'Thanks for playing!');
 }
 
+// ---------------------------------------------------------------- ARCADE: shared helpers
+const pct = (t, T) => (t / T * 100).toFixed(3) + '%';
+
+// contribution calendar -> grid cells (col = week, row = weekday)
+function calendarCells(days) {
+  const d = days.slice(-371);
+  const first = new Date(d[0].date + 'T00:00:00Z').getUTCDay();
+  const cells = d.map((x, i) => ({ date: x.date, n: x.contributionCount, col: Math.floor((i + first) / 7), row: (i + first) % 7 }));
+  return { cells, cols: cells[cells.length - 1].col + 1 };
+}
+
+// draw a bitmap at (0,0) with no fill -> reusable via <use fill="...">
+function defBitmap(id, rows, px) {
+  let s = '';
+  rows.forEach((r, j) => {
+    let i = 0;
+    while (i < r.length) {
+      if (r[i] !== '#') { i++; continue; }
+      let k = i; while (k < r.length && r[k] === '#') k++;
+      s += `<rect x="${i * px}" y="${j * px}" width="${(k - i) * px}" height="${px}"/>`;
+      i = k;
+    }
+  });
+  return `<g id="${id}" shape-rendering="crispEdges">${s}</g>`;
+}
+// multi-colour bitmap definition (palette map)
+function defBitmapPal(id, rows, px, pal) {
+  let s = '';
+  rows.forEach((r, j) => {
+    let i = 0;
+    while (i < r.length) {
+      const ch = r[i];
+      if (ch === '.' || !pal[ch]) { i++; continue; }
+      let k = i; while (k < r.length && r[k] === ch) k++;
+      s += `<rect x="${i * px}" y="${j * px}" width="${(k - i) * px}" height="${px}" fill="${pal[ch]}"/>`;
+      i = k;
+    }
+  });
+  return `<g id="${id}" shape-rendering="crispEdges">${s}</g>`;
+}
+const use = (id, x, y, extra = '') => `<use href="#${id}" xlink:href="#${id}" x="${x}" y="${y}"${extra}/>`;
+
+// ---------------------------------------------------------------- ARCADE: CONTRIBUTION INVADERS
+const ALIENS = [
+  null,
+  [['..####..', '.######.', '##.##.##', '########', '.#.##.#.', '#......#'], ['..####..', '.######.', '##.##.##', '########', '..#..#..', '.#....#.']],
+  [['#..##..#', '.######.', '##.##.##', '########', '#.#..#.#', '..#..#..'], ['.#.##.#.', '########', '##.##.##', '########', '.#....#.', '#......#']],
+  [['#......#', '.#.##.#.', '.######.', '##.##.##', '########', '.##..##.'], ['.#....#.', '..####..', '.######.', '##.##.##', '########', '#.#..#.#']],
+  [['..####..', '########', '#.#.#.#.', '########', '.##..##.', '#......#'], ['..####..', '########', '.#.#.#.#', '########', '.##..##.', '.#....#.']],
+];
+const ALIEN_C = [null, '#0e9a3e', '#2bd55a', '#9dff9d', C.yellow];
+const SHIP = ['......#......', '.....###.....', '....#####....', '.###########.', '#############', '##.#######.##', '#...#####...#'];
+const BOOM = ['#...#...#', '.#..#..#.', '..#...#..', '##.....##', '..#...#..', '.#..#..#.', '#...#...#'];
+
+function invaders(st) {
+  const W = 840, H = 330;
+  const { cells, cols } = calendarCells(st.days);
+  const max = Math.max(1, ...cells.map(c => c.n));
+  const lvl = n => n === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil(n / max * 4)));
+  const cs = Math.min(14, Math.floor(770 / cols)), gx = Math.round((W - cols * cs) / 2), gy = 70;
+  const AP = 1.5; // alien pixel size -> 12 x 9
+  const cx = c => gx + c.col * cs + cs / 2, cy = c => gy + c.row * cs + cs / 2;
+
+  // kill order: column by column, bottom alien first
+  const targets = cells.filter(c => c.n > 0).sort((a, b) => a.col - b.col || b.row - a.row);
+  const n = targets.length;
+  const dt = n ? Math.min(0.3, Math.max(0.12, 45 / n)) : 0.3;
+  const INTRO = 1.4, OUTRO = 3.2;
+  const T = INTRO + n * dt + OUTRO;
+  const shipY = 262, shipX0 = W / 2;
+
+  let css = `@keyframes FA{0%{opacity:1}50%{opacity:0}}.FA{animation:FA 1s steps(1,end) infinite}.FB{animation:FA 1s steps(1,end) -.5s infinite}`;
+  let aliens = '', dots = '';
+  targets.forEach((c, i) => {
+    c.hit = INTRO + (i + 1) * dt;
+    css += `@keyframes k${i}{0%{opacity:1}${pct(c.hit, T)}{opacity:0}100%{opacity:0}}.k${i}{animation:k${i} ${T}s steps(1,end) infinite}`;
+  });
+  for (const c of cells) {
+    if (c.n === 0) { dots += `<rect x="${cx(c) - 1.5}" y="${cy(c) - 1.5}" width="3" height="3" fill="${C.line}"/>`; continue; }
+  }
+  const byLvl = { A: '', B: '' };
+  targets.forEach((c, i) => {
+    const L = lvl(c.n), x = (cx(c) - 6).toFixed(1), y = (cy(c) - 4.5).toFixed(1);
+    byLvl.A += use(`al${L}a`, x, y, ` fill="${ALIEN_C[L]}" class="k${i}"`);
+    byLvl.B += use(`al${L}b`, x, y, ` fill="${ALIEN_C[L]}" class="k${i}"`);
+  });
+  aliens = `<g class="FA">${byLvl.A}</g><g class="FB">${byLvl.B}</g>`;
+
+  // ship / bullet / explosion timelines
+  const sk = [`0%{transform:translateX(${shipX0}px)}`, `${pct(INTRO, T)}{transform:translateX(${shipX0}px)}`];
+  const bk = ['0%{opacity:0}'], ek = ['0%{opacity:0}'];
+  let prevX = shipX0;
+  targets.forEach((c, i) => {
+    const s = INTRO + i * dt, f = s + dt * 0.4, h = INTRO + (i + 1) * dt, x = cx(c);
+    sk.push(`${pct(s, T)}{transform:translateX(${prevX.toFixed(1)}px)}`, `${pct(f, T)}{transform:translateX(${x.toFixed(1)}px)}`);
+    bk.push(`${pct(f - 0.002, T)}{opacity:0;transform:translate(${x.toFixed(1)}px,${shipY - 6}px)}`,
+      `${pct(f, T)}{opacity:1;transform:translate(${x.toFixed(1)}px,${shipY - 6}px)}`,
+      `${pct(h - 0.002, T)}{opacity:1;transform:translate(${x.toFixed(1)}px,${(cy(c) + 4).toFixed(1)}px)}`,
+      `${pct(h, T)}{opacity:0;transform:translate(${x.toFixed(1)}px,${(cy(c) + 4).toFixed(1)}px)}`);
+    const e1 = Math.min(h + Math.max(dt * 0.8, 0.15), T - 0.01);
+    ek.push(`${pct(h - 0.002, T)}{opacity:0;transform:translate(${x.toFixed(1)}px,${cy(c).toFixed(1)}px)}`,
+      `${pct(h, T)}{opacity:1;transform:translate(${x.toFixed(1)}px,${cy(c).toFixed(1)}px)}`,
+      `${pct(e1, T)}{opacity:1;transform:translate(${x.toFixed(1)}px,${cy(c).toFixed(1)}px)}`,
+      `${pct(e1 + 0.002, T)}{opacity:0;transform:translate(${x.toFixed(1)}px,${cy(c).toFixed(1)}px)}`);
+    prevX = x;
+  });
+  sk.push(`${pct(T - OUTRO + 0.6, T)}{transform:translateX(${prevX.toFixed(1)}px)}`, `${pct(T - 0.3, T)}{transform:translateX(${shipX0}px)}`, `100%{transform:translateX(${shipX0}px)}`);
+  bk.push('100%{opacity:0}'); ek.push('100%{opacity:0}');
+  css += `@keyframes SHIP{${sk.join('')}}.SHIP{animation:SHIP ${T}s linear infinite}
+@keyframes BUL{${bk.join('')}}.BUL{opacity:0;animation:BUL ${T}s linear infinite}
+@keyframes EXP{${ek.join('')}}.EXP{opacity:0;animation:EXP ${T}s linear infinite}
+@keyframes RDY{0%{opacity:1}${pct(INTRO, T)}{opacity:0}100%{opacity:0}}.RDY{animation:RDY ${T}s steps(1,end) infinite}
+@keyframes CLR{0%{opacity:0}${pct(T - OUTRO + 0.4, T)}{opacity:1}${pct(T - 0.2, T)}{opacity:0}100%{opacity:0}}.CLR{opacity:0;animation:CLR ${T}s steps(1,end) infinite}`;
+
+  // legend thresholds per level
+  const lo = l => Math.floor((l - 1) / 4 * max) + 1;
+  const legend = [1, 2, 3, 4].filter(l => l === 1 || lo(l) > lo(l - 1)).map((l, i) => {
+    const x = 250 + i * 92;
+    return `${use(`al${l}a`, x, 300, ` fill="${ALIEN_C[l]}"`)}<text x="${x + 18}" y="${309}" class="vt" font-size="18" fill="${C.gray}">${lo(l)}+</text>`;
+  }).join('');
+  const best = Math.max(0, ...cells.map(c => c.n));
+  const defs = [1, 2, 3, 4].map(l => defBitmap(`al${l}a`, ALIENS[l][0], AP) + defBitmap(`al${l}b`, ALIENS[l][1], AP)).join('') +
+    defBitmap('ship', SHIP, 2) + defBitmap('boom', BOOM, 2);
+
+  const body = `<defs>${defs}</defs>
+${pixelBox(0, 0, W - 8, H - 8, { fill: C.deep, stroke: C.green })}
+<rect x="8" y="8" width="${W - 24}" height="${H - 24}" fill="url(#scan)" opacity=".5"/>
+${Array.from({ length: 40 }, (_, i) => `<rect x="${(i * 97) % 800 + 16}" y="${(i * 53) % 230 + 50}" width="2" height="2" fill="#ffffff" opacity="${0.15 + (i % 4) * 0.1}"/>`).join('')}
+<text x="26" y="34" class="px" font-size="9" fill="${C.green}">SCORE</text>
+<text x="26" y="52" class="px" font-size="12" fill="${C.white}">${String(st.total).padStart(6, '0')}</text>
+<text x="${W / 2 - 4}" y="34" text-anchor="middle" class="px" font-size="9" fill="${C.green}">BEST DAY</text>
+<text x="${W / 2 - 4}" y="52" text-anchor="middle" class="px" font-size="12" fill="${C.white}">${String(best).padStart(3, '0')}</text>
+<text x="${W - 34}" y="34" text-anchor="end" class="px" font-size="9" fill="${C.green}">WAVE</text>
+<text x="${W - 34}" y="52" text-anchor="end" class="px" font-size="12" fill="${C.white}">${new Date().getUTCFullYear()}</text>
+${dots}
+${aliens}
+<g class="EXP"><use href="#boom" xlink:href="#boom" x="-9" y="-7" fill="${C.yellow}"/></g>
+<g class="BUL"><rect x="-1.5" y="-8" width="3" height="10" fill="${C.white}"/></g>
+<g class="SHIP"><use href="#ship" xlink:href="#ship" x="-13" y="${shipY}" fill="${C.green}"/></g>
+<rect x="16" y="282" width="${W - 40}" height="2" fill="${C.green}"/>
+<text x="26" y="310" class="px" font-size="9" fill="${C.gray}">LIVES</text>
+${[0, 1, 2].map(i => `<use href="#ship" xlink:href="#ship" x="${80 + i * 34}" y="${297}" fill="${C.green}" transform="scale(1)"/>`).join('')}
+${legend}
+<text x="${W - 34}" y="310" text-anchor="end" class="px" font-size="9" fill="${C.gray}">ALIENS ${String(n).padStart(3, '0')}</text>
+<g class="RDY"><rect x="${W / 2 - 150}" y="170" width="292" height="44" fill="${C.deep}"/><text x="${W / 2 - 4}" y="200" text-anchor="middle" class="px" font-size="14" fill="${C.yellow}">PLAYER 1  READY</text></g>
+<g class="CLR"><rect x="${W / 2 - 200}" y="140" width="392" height="84" fill="${C.deep}" stroke="${C.green}" stroke-width="3"/>
+<text x="${W / 2 - 4}" y="176" text-anchor="middle" class="px" font-size="16" fill="${C.green}">WAVE CLEARED!</text>
+<text x="${W / 2 - 4}" y="206" text-anchor="middle" class="vt" font-size="22" fill="${C.text}">${st.total} contributions destroyed</text></g>`;
+  return svg(W, H, body, css, `Contribution Invaders: ${n} active days of the last year shown as aliens, ${st.total} contributions in total.`);
+}
+
+// ---------------------------------------------------------------- ARCADE: PLATFORMER (WORLD 2026)
+const HERO_PAL = { h: '#16110e', H: '#4a3628', s: '#d8a074', S: '#a8744e', e: '#16110e', n: '#22325c', w: '#e5e7eb', g: '#8a90a0', p: '#141414', b: '#5a3a22' };
+const HERO_TOP = ['...hhhhhh...', '..hhhhhhhh..', '.hhhHHhhhhh.', '.hhhhhhhhhhh', '.hhshhhhshhh', '.hsessssesh.', '..sssssssS..', '...ssSSss...', '..gnnnnnng..', '.gnnnwnnnng.', '.snnnnnnnns.', '.snnnnnnnns.', '..pppppppp..'];
+const HERO_A = [...HERO_TOP, '..ppp..ppp..', '..pp....pp..', '.bbb....bbb.'];
+const HERO_B = [...HERO_TOP, '....pppp....', '....pppp....', '...bbbbbb...'];
+const COIN_A = ['.####.', '##..##', '#.##.#', '#.##.#', '##..##', '.####.'];
+const COIN_B = ['..##..', '.#..#.', '.#..#.', '.#..#.', '.#..#.', '..##..'];
+const FLAG = ['##########', '###....###', '##.#..#.##', '##......##', '##.####.##', '###....###', '##########'];
+
+function platformer(st) {
+  const W = 840, H = 340, TILE = 16, CW = 32, BASE = 280, HP = 2;
+  const { cells, cols } = calendarCells(st.days);
+  const weeks = Array.from({ length: cols }, (_, c) => {
+    const cs = cells.filter(x => x.col === c);
+    return { total: cs.reduce((a, x) => a + x.n, 0), active: cs.filter(x => x.n > 0).length, date: cs[0].date };
+  });
+  const max = Math.max(1, ...weeks.map(w => w.total));
+  weeks.forEach((w, i) => {
+    w.lvl = w.total === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil(w.total / max * 4)));
+    w.top = BASE - w.lvl * TILE;
+  });
+  weeks.forEach((w, i) => { w.pit = w.total === 0 && i > 0 && i < cols - 1 && weeks[i - 1].total > 0 && weeks[i + 1].total > 0; });
+  const LEAD = 3; // flat columns before week 0
+  const wx = i => (i + LEAD) * CW;
+  const worldW = (cols + LEAD + 7) * CW;
+  const poleCol = cols + 2;
+  const heroW = 12 * HP, heroH = 16 * HP;
+
+  // ---------- path of the hero: stops [time, x, y]
+  const INTRO = 1.6, dt = 0.3, OUTRO = 3.6;
+  const stops = [];
+  let t = INTRO;
+  const pos = (i, top) => [wx(i) + (CW - heroW) / 2, top - heroH];
+  stops.push([0, ...pos(-LEAD, BASE)], [INTRO, ...pos(-1, BASE)]);
+  const colTop = i => i < 0 ? BASE : i >= cols ? BASE : weeks[i].top;
+  const arrive = [];
+  let i = 0, prevTop = BASE, prevX = pos(-1, BASE)[0];
+  while (i < cols) {
+    const w = weeks[i];
+    let next = i, span = 1;
+    if (w.pit) { next = i + 1; span = 2; }
+    const top = colTop(next);
+    const [x1, y1] = pos(next, top);
+    const y0 = prevTop - heroH, t0 = t, t1 = t + dt * span;
+    if (top !== prevTop || span > 1) {
+      const up = top < prevTop;
+      const peak = span > 1 ? Math.min(prevTop, top) - heroH - 40 : up ? top - heroH - 18 : prevTop - heroH - 6;
+      for (const u of [0.2, 0.4, 0.6, 0.8]) {
+        const x = prevX + (x1 - prevX) * u;
+        const lin = y0 + (y1 - y0) * u;
+        const arc = lin - (lin - peak) * 4 * u * (1 - u) * 1.0;
+        stops.push([t0 + (t1 - t0) * u, x, Math.min(arc, lin)]);
+      }
+    }
+    stops.push([t1, x1, y1]);
+    arrive[i] = t0 + dt * 0.5; if (span > 1) arrive[next] = t1;
+    t = t1; prevTop = top; prevX = x1; i = next + 1;
+  }
+  // walk to the flag pole
+  const poleX = wx(poleCol) + CW / 2;
+  const tPole = t + dt * 2.5;
+  stops.push([tPole, poleX - heroW - 2, BASE - heroH]);
+  const T = tPole + OUTRO;
+  stops.push([T - 0.01, poleX - heroW - 2, BASE - heroH]);
+
+  // camera follows the hero
+  const camX = x => Math.max(0, Math.min(worldW - W, x - 300));
+  const kf = (name, fn) => `@keyframes ${name}{${stops.map(([tt, x, y]) => `${pct(tt, T)}{transform:${fn(x, y)}}`).join('')}100%{transform:${fn(stops[0][1], stops[0][2])}}}`;
+  let css = kf('HERO', (x, y) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`) + `.HERO{animation:HERO ${T}s linear infinite}` +
+    kf('CAM', x => `translateX(${(-camX(x)).toFixed(1)}px)`) + `.CAM{animation:CAM ${T}s linear infinite}` +
+    kf('PAR', x => `translateX(${(-camX(x) * 0.35).toFixed(1)}px)`) + `.PAR{animation:PAR ${T}s linear infinite}` +
+    `@keyframes WK{0%{opacity:1}50%{opacity:0}}.WA{animation:WK .3s steps(1,end) infinite}.WB{animation:WK .3s steps(1,end) -.15s infinite}
+.CA{animation:WK .6s steps(1,end) infinite}.CB{animation:WK .6s steps(1,end) -.3s infinite}
+@keyframes INT{0%{opacity:1}${pct(INTRO - 0.2, T)}{opacity:0}100%{opacity:0}}.INT{animation:INT ${T}s steps(1,end) infinite}
+@keyframes FLG{0%{transform:translateY(0)}${pct(tPole, T)}{transform:translateY(0)}${pct(tPole + 1, T)}{transform:translateY(118px)}100%{transform:translateY(118px)}}.FLG{animation:FLG ${T}s linear infinite}
+@keyframes WIN{0%{opacity:0}${pct(tPole + 0.9, T)}{opacity:1}${pct(T - 0.15, T)}{opacity:0}100%{opacity:0}}.WIN{opacity:0;animation:WIN ${T}s steps(1,end) infinite}`;
+
+  // ---------- world
+  let ground = '', coins = '', months = '', qblocks = '';
+  const gTop = BASE;
+  // lead-in & tail floors
+  ground += `<rect x="0" y="${gTop}" width="${LEAD * CW}" height="${H - gTop}" fill="url(#brick)"/><rect x="0" y="${gTop}" width="${LEAD * CW}" height="4" fill="${C.green}"/>`;
+  ground += `<rect x="${wx(cols)}" y="${gTop}" width="${worldW - wx(cols)}" height="${H - gTop}" fill="url(#brick)"/><rect x="${wx(cols)}" y="${gTop}" width="${worldW - wx(cols)}" height="4" fill="${C.green}"/>`;
+  let lastMonth = '';
+  weeks.forEach((w, i) => {
+    const x = wx(i);
+    if (!w.pit) {
+      ground += `<rect x="${x}" y="${w.top}" width="${CW}" height="${H - w.top}" fill="url(#brick)"/><rect x="${x}" y="${w.top}" width="${CW}" height="4" fill="${w.lvl ? C.green : '#0b7a2e'}"/>`;
+      if (w.lvl >= 3) ground += `<rect x="${x}" y="${w.top}" width="2" height="${(w.lvl) * TILE}" fill="#000" opacity=".25"/>`;
+    } else {
+      ground += `<rect x="${x}" y="${gTop + 6}" width="${CW}" height="${H - gTop}" fill="#000"/>`;
+    }
+    // coins: one per active day (max 3) above the column
+    const k = Math.min(3, w.active);
+    if (k && arrive[i] !== undefined) {
+      const coinT = arrive[i];
+      css += `@keyframes c${i}{0%{opacity:1}${pct(coinT, T)}{opacity:0}100%{opacity:0}}.c${i}{animation:c${i} ${T}s steps(1,end) infinite}`;
+      let g = '';
+      for (let j = 0; j < k; j++) {
+        const cy = w.top - 22 - j * 16, cx = x + CW / 2 - 6;
+        g += `<g class="CA">${use('coinA', cx, cy, ` fill="${C.yellow}"`)}</g><g class="CB">${use('coinB', cx, cy, ` fill="${C.yellow}"`)}</g>`;
+      }
+      coins += `<g class="c${i}">${g}</g>`;
+    }
+    // ? blocks over the biggest weeks
+    if (w.lvl === 4) qblocks += `<g transform="translate(${x + 8} ${w.top - 96})">${use('qblock', 0, 0)}</g>`;
+    const m = new Date(w.date + 'T00:00:00Z').toLocaleString('en', { month: 'short', timeZone: 'UTC' }).toUpperCase();
+    if (m !== lastMonth) { months += `<rect x="${x}" y="${H - 22}" width="2" height="8" fill="${C.green}"/><text x="${x + 5}" y="${H - 12}" class="vt" font-size="16" fill="${C.text}">${m}</text>`; lastMonth = m; }
+  });
+  // flag pole + castle
+  const pole = `<rect x="${poleX - 2}" y="${gTop - 150}" width="4" height="150" fill="${C.text}"/><rect x="${poleX - 5}" y="${gTop - 158}" width="10" height="10" fill="${C.yellow}"/>
+<g class="FLG">${use('flag', poleX - 22, gTop - 146, '')}</g>
+<g transform="translate(${poleX + 60} ${gTop - 80})"><rect width="96" height="80" fill="url(#brick)"/><rect x="0" y="-16" width="16" height="16" fill="url(#brick)"/><rect x="32" y="-16" width="16" height="16" fill="url(#brick)"/><rect x="64" y="-16" width="16" height="16" fill="url(#brick)"/><rect x="80" y="-16" width="16" height="16" fill="url(#brick)"/><rect x="36" y="40" width="24" height="40" fill="#000"/><rect x="40" y="16" width="16" height="12" fill="${C.yellow}" opacity=".85"/></g>`;
+  // parallax hills & stars
+  const hills = Array.from({ length: 14 }, (_, k) => {
+    const hx = k * 150 - 40, hh = 40 + (k * 37) % 50;
+    let s = '';
+    for (let r = 0; r < hh; r += 8) { const w = 24 + r * 2.4; s += `<rect x="${hx - w / 2}" y="${BASE - hh + r}" width="${w}" height="8" fill="#0f2a46"/>`; }
+    return s;
+  }).join('');
+  const stars = Array.from({ length: 50 }, (_, k) => `<rect x="${(k * 131) % (W * 2)}" y="${(k * 61) % 150 + 40}" width="2" height="2" fill="#fff" opacity="${0.15 + (k % 5) * 0.12}"/>`).join('');
+
+  const defs = defBitmapPal('heroA', HERO_A, HP, HERO_PAL) + defBitmapPal('heroB', HERO_B, HP, HERO_PAL) +
+    defBitmap('coinA', COIN_A, 2) + defBitmap('coinB', COIN_B, 2) + defBitmapPal('flag', FLAG.map(r => r.replace(/#/g, 'g').replace(/\./g, 'd')), 2, { g: C.green, d: C.deep }) +
+    `<g id="qblock" shape-rendering="crispEdges"><rect width="16" height="16" fill="${C.yellow}"/><rect width="16" height="2" fill="#fff3a0"/><rect y="14" width="16" height="2" fill="#a8861a"/>
+<rect x="6" y="3" width="4" height="2" fill="#7a5c00"/><rect x="10" y="5" width="2" height="2" fill="#7a5c00"/><rect x="8" y="7" width="2" height="2" fill="#7a5c00"/><rect x="7" y="11" width="2" height="2" fill="#7a5c00"/></g>
+<pattern id="brick" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#123a24"/><rect width="16" height="1" fill="#0a2416"/><rect y="8" width="16" height="1" fill="#0a2416"/><rect x="0" width="1" height="8" fill="#0a2416"/><rect x="8" y="8" width="1" height="8" fill="#0a2416"/><rect x="1" y="1" width="6" height="1" fill="#1f5a37"/><rect x="9" y="9" width="6" height="1" fill="#1f5a37"/></pattern>`;
+
+  const body = `<defs>${defs}</defs>
+<clipPath id="vp"><rect x="8" y="8" width="${W - 24}" height="${H - 24}"/></clipPath>
+${pixelBox(0, 0, W - 8, H - 8, { fill: '#071226', stroke: C.green })}
+<g clip-path="url(#vp)">
+<g class="PAR">${stars}${hills}</g>
+<g class="CAM">${ground}${months}${qblocks}${coins}${pole}
+<g class="HERO"><g class="WA">${use('heroA', 0, 0)}</g><g class="WB">${use('heroB', 0, 0)}</g></g></g>
+</g>
+<rect x="8" y="8" width="${W - 24}" height="42" fill="${C.deep}" opacity=".7"/>
+<text x="26" y="26" class="px" font-size="9" fill="${C.green}">${esc(cfg.name.toUpperCase())}</text>
+<text x="26" y="42" class="px" font-size="10" fill="${C.white}">${String(st.total * 100).padStart(6, '0')}</text>
+${use('coinA', 230, 22, ` fill="${C.yellow}"`)}<text x="248" y="34" class="px" font-size="10" fill="${C.white}">x${String(st.days.filter(d => d.contributionCount > 0).length).padStart(2, '0')}</text>
+<text x="470" y="26" class="px" font-size="9" fill="${C.green}">WORLD</text>
+<text x="470" y="42" class="px" font-size="10" fill="${C.white}">${new Date().getUTCFullYear()}</text>
+<text x="${W - 34}" y="26" text-anchor="end" class="px" font-size="9" fill="${C.green}">TIME</text>
+<text x="${W - 34}" y="42" text-anchor="end" class="px" font-size="10" fill="${C.white}">365</text>
+<g class="INT"><rect x="8" y="8" width="${W - 24}" height="${H - 24}" fill="#000"/>
+<text x="${W / 2 - 4}" y="${H / 2 - 20}" text-anchor="middle" class="px" font-size="16" fill="${C.white}">WORLD ${new Date().getUTCFullYear()}</text>
+<g transform="translate(${W / 2 - 50} ${H / 2})">${use('heroA', 0, 0)}</g><text x="${W / 2 - 14}" y="${H / 2 + 22}" class="px" font-size="12" fill="${C.white}">x 3</text>
+<text x="${W / 2 - 4}" y="${H / 2 + 70}" text-anchor="middle" class="vt" font-size="19" fill="${C.gray}">1 column = 1 week of commits. Higher = busier week. Gaps = weeks off.</text></g>
+<g class="WIN"><rect x="${W / 2 - 190}" y="96" width="372" height="76" fill="${C.deep}" stroke="${C.green}" stroke-width="3"/>
+<text x="${W / 2 - 4}" y="130" text-anchor="middle" class="px" font-size="16" fill="${C.green}">STAGE CLEAR!</text>
+<text x="${W / 2 - 4}" y="158" text-anchor="middle" class="vt" font-size="21" fill="${C.text}">${weeks.filter(w => w.total).length} active weeks / ${st.total} contributions</text></g>`;
+  return svg(W, H, body, css, `Platformer: Novendri runs through ${cols} weeks of contributions, ${st.total} contributions in the last year.`);
+}
+
 // ---------------------------------------------------------------- BUILD
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -659,14 +969,17 @@ async function main() {
   write('title-stats.svg', sectionTitle('SYSTEM ONLINE', 'PLAYER STATS', 'Live statistics, refreshed every day by GitHub Actions.', 'chart'));
   write('title-inventory.svg', sectionTitle('SYSTEM ONLINE', 'SKILL INVENTORY', 'Equipped items, abilities and passive skills.', 'sword'));
   write('title-quests.svg', sectionTitle('SYSTEM ONLINE', 'ACTIVE QUESTS', 'Mission logs of completed projects. Click a card to open it.', 'trophy'));
-  write('title-snake.svg', sectionTitle('MINIGAME', 'SNAKE.EXE', 'A snake eating my contribution graph.', 'snake'));
+  write('title-arcade.svg', sectionTitle('INSERT COIN', 'ARCADE ZONE', 'Three minigames played on my real contribution graph.', 'snake'));
   write('dialogue.svg', dialogue());
   write('inventory.svg', inventory());
   cfg.socials.forEach(s => write(`btn-${s.label.toLowerCase()}.svg`, socialButton(s)));
   cfg.quests.forEach(q => write(`quest-${q.id}.svg`, questCard(q)));
   write('footer.svg', footer());
   try {
-    write('stats.svg', statsCard(await fetchStats()));
+    const st = await fetchStats();
+    write('stats.svg', statsCard(st));
+    write('invaders.svg', invaders(st));
+    write('platformer.svg', platformer(st));
   } catch (e) {
     console.warn('! stats skipped:', e.message);
     if (!fs.existsSync(path.join(OUT, 'stats.svg'))) write('stats.svg', svg(840, 80, `<text x="20" y="48" class="px" font-size="12" fill="${C.gray}">STATS LOADING... (run the workflow)</text>`, '', 'Stats loading'));
