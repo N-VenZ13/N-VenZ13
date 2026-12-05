@@ -261,6 +261,22 @@
         "SMTP"
       ],
       "repo": "SistemMonitoringListrik"
+    },
+    {
+      "id": "05",
+      "boss": true,
+      "icon": "fish",
+      "title": "AquaSmart",
+      "subtitle": "YOLO + IoT Fish Monitoring System",
+      "desc": "Counts live & dead snakehead fry in real time with a custom YOLO model (NCNN) on a Raspberry Pi 4 - no GPU, no cloud. ESP32 + Wemos sensors stream temp, pH, turbidity & DO to a Flask live dashboard.",
+      "tags": [
+        "YOLO",
+        "Raspberry Pi",
+        "ESP32",
+        "Flask",
+        "OpenCV"
+      ],
+      "repo": "Yolo-smart-gabus-detection"
     }
   ],
   "stats": {

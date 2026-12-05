@@ -45,6 +45,9 @@
   <a href="https://github.com/N-VenZ13/FullStackDhtApp"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/quest-03.svg" width="49%" alt="Smart Environment Monitor - ESP32, Laravel, Jetpack Compose"></a>
   <a href="https://github.com/N-VenZ13/SistemMonitoringListrik"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/quest-04.svg" width="49%" alt="Smart Power Monitor - IoT electricity monitoring"></a>
 </p>
+<p align="center">
+  <a href="https://github.com/N-VenZ13/Yolo-smart-gabus-detection"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/quest-05.svg" width="98%" alt="Boss Quest: AquaSmart - YOLO + IoT monitoring of live and dead snakehead fry on Raspberry Pi 4"></a>
+</p>
 
 <br>
 
@@ -72,7 +75,7 @@ D3 Manajemen Informatika, Politeknik Negeri Sriwijaya (GPA 3.90) - BNSP Certifie
 - **AI & vision:** Python, OpenCV, YOLO, TensorFlow, PyTorch
 - **Concepts:** REST API, MVC, OOP, RBAC, K-Means, Decision Support Systems, Deep Learning
 
-**Projects:** [SIPATEN](https://github.com/N-VenZ13/pegawai-teladan) · [WebGIS PALI](https://github.com/N-VenZ13/clustering-pali) · [Smart Env Monitor](https://github.com/N-VenZ13/FullStackDhtApp) · [Smart Power Monitor](https://github.com/N-VenZ13/SistemMonitoringListrik)
+**Projects:** [SIPATEN](https://github.com/N-VenZ13/pegawai-teladan) · [WebGIS PALI](https://github.com/N-VenZ13/clustering-pali) · [Smart Env Monitor](https://github.com/N-VenZ13/FullStackDhtApp) · [Smart Power Monitor](https://github.com/N-VenZ13/SistemMonitoringListrik) · [AquaSmart (YOLO + IoT)](https://github.com/N-VenZ13/Yolo-smart-gabus-detection)
 
 **Contact:** [venz13.com](https://venz13.com) · [LinkedIn](https://www.linkedin.com/in/novendri-noven) · novendriplg@gmail.com
 </details>

@@ -132,6 +132,7 @@ const PIX = {
   globe: ['....####....', '..##.##.##..', '.#..#..#..#.', '.#..#..#..#.', '############', '#...#..#...#', '#...#..#...#', '############', '.#..#..#..#.', '.#..#..#..#.', '..##.##.##..', '....####....'],
   flame: ['.....#......', '.....##.....', '....###.....', '....####....', '...#####.#..', '..#######...', '.####o####..', '.###ooo###..', '###oooyo###.', '###ooyyo###.', '.##ooyyoo##.', '..########..'],
   snake: ['............', '.##########.', '############', '##.####.#.##', '#...##.#.#.#', '##.####.#.##', '############', '####....####', '###......###', '............'],
+  fish: ['............', '............', '..........#.', '.###....###.', '#####..####.', '##.########.', '##########.#', '##########..', '#####..####.', '.###....###.', '..........#.', '............'],
   mail: ['############', '##........##', '#.#......#.#', '#..#....#..#', '#...#..#...#', '#....##.....', '#..........#', '############'],
 };
 
@@ -960,6 +961,110 @@ ${use('coinA', 230, 22, ` fill="${C.yellow}"`)}<text x="248" y="34" class="px" f
   return svg(W, H, body, css, `Platformer: Novendri runs through ${cols} weeks of contributions, ${st.total} contributions in the last year.`);
 }
 
+// ---------------------------------------------------------------- BOSS QUEST (wide card with a live YOLO aquarium)
+const FISH = ['...ddddddddd...', '.ddbbbbbbbbbbd.', 'dddbdbdbdbbbbeb', 'dbdbbbbbbbbbbbb', '.ddlllllllllld.', '...ddddddddd...'];
+const FISH_PAL = { d: '#2e2418', b: '#7a6440', l: '#c9b183', e: '#ffffff' };
+const DEAD_PAL = { d: '#5a5448', b: '#a39a86', l: '#d8d0bf', e: '#ff4d4d' };
+
+function bossQuestCard(q) {
+  const W = 840, H = 330;
+  const TX = 430, TY = 48, TW = W - TX - 30, TH = 214; // tank
+  const SAND = TY + TH - 18;
+  const FP = 3, fw = 15 * FP, fh = 6 * FP;
+  let css = '';
+
+  // ---- left: quest info
+  const desc = wrap(q.desc, 50);
+  let chipX = 24; const chips = q.tags.map(t => {
+    const w = wVT(t, 17) + 16; const s = `<rect x="${chipX}" y="${H - 84}" width="${w}" height="24" fill="${C.greenDim}" stroke="${C.green}" stroke-width="1.5"/><text x="${chipX + 8}" y="${H - 66}" class="vt" font-size="17" fill="${C.green}">${esc(t)}</text>`;
+    chipX += w + 8; return s;
+  }).join('');
+
+  // ---- right: aquarium
+  const water = [0, 1, 2, 3, 4, 5].map(i => `<rect x="${TX}" y="${TY + i * (TH / 6)}" width="${TW}" height="${TH / 6 + 1}" fill="${['#0b3b5c', '#0a3554', '#09304c', '#082a44', '#07253d', '#062036'][i]}"/>`).join('');
+  const sand = Array.from({ length: Math.ceil(TW / 6) }, (_, i) => `<rect x="${TX + i * 6}" y="${SAND + ((i * 7) % 3) * 2}" width="6" height="${TY + TH - SAND}" fill="${i % 3 ? '#8a7448' : '#a08a5a'}"/>`).join('');
+  // seaweed, two frames
+  const weed = (x, h, f) => Array.from({ length: h }, (_, k) => `<rect x="${x + ((k + f) % 4 < 2 ? 0 : 3)}" y="${SAND - (k + 1) * 6}" width="5" height="6" fill="${k % 2 ? '#1f9e4a' : '#15803a'}"/>`).join('');
+  const weeds = [[TX + 16, 9], [TX + 30, 6], [TX + TW - 40, 11], [TX + TW - 24, 7], [TX + 180, 5]];
+  css += `@keyframes WF{0%{opacity:1}50%{opacity:0}}.W1{animation:WF 1.6s steps(1,end) infinite}.W2{animation:WF 1.6s steps(1,end) -.8s infinite}`;
+  const weedSvg = `<g class="W1">${weeds.map(([x, h]) => weed(x, h, 0)).join('')}</g><g class="W2">${weeds.map(([x, h]) => weed(x, h, 2)).join('')}</g>`;
+  // bubbles
+  css += `@keyframes BB{0%{transform:translateY(0);opacity:0}10%{opacity:.8}90%{opacity:.8}100%{transform:translateY(-${TH - 40}px);opacity:0}}`;
+  const bubbles = [[TX + 60, 0], [TX + 64, 1.3], [TX + 250, 0.6], [TX + 330, 2.1], [TX + 140, 3]].map(([x, d], i) =>
+    `<rect x="${x}" y="${SAND - 6}" width="${4 + (i % 2) * 2}" height="${4 + (i % 2) * 2}" fill="none" stroke="#9fe7ff" stroke-width="1.5" style="animation:BB ${3.2 + i * 0.4}s linear -${d}s infinite"/>`).join('');
+
+  // live fish with YOLO boxes
+  const lanes = [
+    { y: TY + 112, x0: TX + 40, x1: TX + TW - 60, d: 9, ph: 0, conf: '0.94' },
+    { y: TY + 148, x0: TX + 60, x1: TX + TW - 45, d: 12, ph: 5, conf: '0.91' },
+    { y: TY + 183, x0: TX + 34, x1: TX + TW - 70, d: 10, ph: 2.5, conf: '0.97' },
+  ];
+  let fish = '';
+  lanes.forEach((L, i) => {
+    css += `@keyframes S${i}{0%{transform:translate(${L.x0}px,${L.y}px)}25%{transform:translate(${(L.x0 + L.x1) / 2}px,${L.y - 3}px)}49%{transform:translate(${L.x1}px,${L.y}px)}51%{transform:translate(${L.x1}px,${L.y}px)}75%{transform:translate(${(L.x0 + L.x1) / 2}px,${L.y + 3}px)}99%{transform:translate(${L.x0}px,${L.y}px)}100%{transform:translate(${L.x0}px,${L.y}px)}}
+.S${i}{animation:S${i} ${L.d}s ease-in-out -${L.ph}s infinite}
+@keyframes F${i}{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}.F${i}{animation:F${i} ${L.d}s steps(1,end) -${L.ph}s infinite}`;
+    const label = `ikan_hidup ${L.conf}`, lw = wVT(label, 15) + 8;
+    fish += `<g class="S${i}"><g class="F${i}">${use('fishL', -fw / 2, -fh / 2)}</g>
+<rect x="${-fw / 2 - 5}" y="${-fh / 2 - 5}" width="${fw + 10}" height="${fh + 10}" fill="none" stroke="${C.green}" stroke-width="2"/>
+<rect x="${-fw / 2 - 5}" y="${-fh / 2 - 19}" width="${lw}" height="14" fill="${C.green}"/>
+<text x="${-fw / 2 - 1}" y="${-fh / 2 - 8}" class="vt" font-size="15" fill="${C.deep}">${label}</text></g>`;
+  });
+  // dead fish drifting at the surface
+  css += `@keyframes DF{0%{transform:translate(${TX + 250}px,${TY + 46}px)}50%{transform:translate(${TX + 200}px,${TY + 48}px)}100%{transform:translate(${TX + 250}px,${TY + 46}px)}}.DF{animation:DF 11s ease-in-out infinite}`;
+  const dl = 'ikan_mati 0.88', dlw = wVT(dl, 15) + 8;
+  fish += `<g class="DF"><g transform="scale(1 -1)">${use('fishD', -fw / 2, -fh / 2)}</g>
+<rect x="${-fw / 2 - 5}" y="${-fh / 2 - 5}" width="${fw + 10}" height="${fh + 10}" fill="none" stroke="${C.red}" stroke-width="2"/>
+<rect x="${-fw / 2 - 5}" y="${fh / 2 + 5}" width="${dlw}" height="14" fill="${C.red}"/>
+<text x="${-fw / 2 - 1}" y="${fh / 2 + 16}" class="vt" font-size="15" fill="#fff">${dl}</text></g>`;
+
+  // camera HUD
+  css += `@keyframes SC{0%{transform:translateY(0)}100%{transform:translateY(${TH - 4}px)}}.SC{animation:SC 2.8s linear infinite}`;
+  const br = (x, y, sx, sy) => `<path d="M${x} ${y + sy * 14}V${y}H${x + sx * 14}" fill="none" stroke="${C.green}" stroke-width="3" transform=""/>`;
+  const hud = `${br(TX + 6, TY + 6, 1, 1)}${br(TX + TW - 6, TY + 6, -1, 1)}${br(TX + 6, TY + TH - 6, 1, -1)}${br(TX + TW - 6, TY + TH - 6, -1, -1)}
+<g class="SC"><rect x="${TX}" y="${TY}" width="${TW}" height="2" fill="${C.green}" opacity=".45"/><rect x="${TX}" y="${TY - 10}" width="${TW}" height="10" fill="${C.green}" opacity=".06"/></g>
+<rect x="${TX + 24}" y="${TY + 12}" width="8" height="8" fill="${C.red}" class="blink"/>
+<text x="${TX + 38}" y="${TY + 21}" class="vt" font-size="16" fill="${C.text}">REC  CAM-01 // YOLO NCNN</text>
+<rect x="${TX + TW - 150}" y="${TY + 8}" width="138" height="20" fill="${C.deep}" opacity=".85"/>
+<text x="${TX + TW - 142}" y="${TY + 23}" class="vt" font-size="17" fill="${C.green}">HIDUP 03</text>
+<text x="${TX + TW - 70}" y="${TY + 23}" class="vt" font-size="17" fill="${C.red}">MATI 01</text>`;
+
+  // sensor panel with cycling values
+  const sets = [['27.4', '7.1', '6.8', '12'], ['27.6', '7.2', '6.6', '14'], ['27.3', '7.0', '6.9', '11']];
+  css += sets.map((_, i) => `@keyframes V${i}{0%{opacity:${i === 0 ? 1 : 0}}${i ? `${(i / 3 * 100).toFixed(2)}%{opacity:1}` : ''}${((i + 1) / 3 * 100).toFixed(2)}%{opacity:0}100%{opacity:0}}.V${i}{opacity:${i === 0 ? 1 : 0};animation:V${i} 7.5s steps(1,end) infinite}`).join('');
+  const sensors = [['SUHU', '°C'], ['pH', ''], ['DO', 'mg/L'], ['NTU', '']];
+  const sw = TW / 4;
+  const sensorSvg = sensors.map(([k], j) => {
+    const x = TX + j * sw;
+    return `<rect x="${x + 2}" y="${TY + TH + 8}" width="${sw - 4}" height="44" fill="${C.panel}" stroke="${C.line}" stroke-width="2"/>
+<text x="${x + 10}" y="${TY + TH + 24}" class="px" font-size="7" fill="${C.gray}">${k}</text>`;
+  }).join('') + sets.map((vals, i) => `<g class="V${i}">${vals.map((v, j) => `<text x="${TX + j * sw + 10}" y="${TY + TH + 45}" class="px" font-size="11" fill="${j === 3 ? C.blue : C.white}">${v}<tspan class="vt" font-size="15" fill="${C.gray}">${sensors[j][1] ? ' ' + sensors[j][1] : j === 3 ? ' JERNIH' : ''}</tspan></text>`).join('')}</g>`).join('');
+
+  const defs = defBitmapPal('fishL', FISH, FP, FISH_PAL) + defBitmapPal('fishD', FISH, FP, DEAD_PAL);
+  const body = `<defs>${defs}<clipPath id="tank"><rect x="${TX}" y="${TY}" width="${TW}" height="${TH}"/></clipPath></defs>
+${pixelBox(0, 0, W - 8, H - 8, { fill: C.deep, stroke: C.yellow })}
+<rect x="8" y="8" width="${W - 24}" height="${H - 24}" fill="url(#scan)" opacity=".45"/>
+<rect x="22" y="20" width="132" height="20" fill="${C.yellow}"/>
+<text x="30" y="35" class="px" font-size="9" fill="${C.deep}">BOSS QUEST</text>
+<text x="166" y="35" class="px" font-size="9" fill="${C.green}">QUEST ${esc(q.id)}</text>
+<g class="blink"><text x="${TX - 18}" y="35" text-anchor="end" class="px" font-size="9" fill="${C.yellow}">S-RANK</text></g>
+<rect x="24" y="56" width="56" height="56" fill="${C.panel}" stroke="${C.line}" stroke-width="2"/>
+${bitmap(PIX.fish, 28, 60, 4, C.yellow)}
+<text x="94" y="82" class="px" font-size="16" fill="${C.white}">${esc(q.title)}</text>
+<text x="94" y="106" class="vt" font-size="19" fill="${C.yellow}">${esc(q.subtitle)}</text>
+${desc.slice(0, 6).map((l, i) => `<text x="24" y="${142 + i * 21}" class="vt" font-size="19" fill="${C.gray}">${esc(l)}</text>`).join('')}
+${chips}
+${bitmap(PIX.play, 24, H - 46, 2, C.yellow)}
+<text x="40" y="${H - 35}" class="px" font-size="9" fill="${C.yellow}">VIEW QUEST</text>
+<text x="${TX - 22}" y="${H - 35}" text-anchor="end" class="vt" font-size="17" fill="${C.grayDark}">github/${esc(q.repo)}</text>
+<g clip-path="url(#tank)">${water}${weedSvg}${sand}${bubbles}${fish}</g>
+<rect x="${TX}" y="${TY}" width="${TW}" height="${TH}" fill="url(#scan)" opacity=".35"/>
+${hud}
+<rect x="${TX}" y="${TY}" width="${TW}" height="${TH}" fill="none" stroke="${C.green}" stroke-width="3"/>
+${sensorSvg}`;
+  return svg(W, H, body, css, `Boss quest ${q.id}: ${q.title} - ${q.subtitle}. ${q.desc}`);
+}
+
 // ---------------------------------------------------------------- BUILD
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -973,7 +1078,7 @@ async function main() {
   write('dialogue.svg', dialogue());
   write('inventory.svg', inventory());
   cfg.socials.forEach(s => write(`btn-${s.label.toLowerCase()}.svg`, socialButton(s)));
-  cfg.quests.forEach(q => write(`quest-${q.id}.svg`, questCard(q)));
+  cfg.quests.forEach(q => write(`quest-${q.id}.svg`, q.boss ? bossQuestCard(q) : questCard(q)));
   write('footer.svg', footer());
   try {
     const st = await fetchStats();
