@@ -8,7 +8,7 @@
 <a><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/header.svg" width="100%" alt="VENZ_13 - Software Dev - Junior Web Developer"></a>
 
 <p align="center">
-  <a href="https://venz13.com"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/btn-portfolio.svg" height="52" alt="Portfolio"></a>
+  <a href="https://venz13.vercel.app"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/btn-portfolio.svg" height="52" alt="Portfolio"></a>
   <a href="https://www.linkedin.com/in/novendri-noven"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/btn-linkedin.svg" height="52" alt="LinkedIn"></a>
   <a href="mailto:novendriplg@gmail.com"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/btn-email.svg" height="52" alt="Email"></a>
   <a href="https://www.instagram.com/n_venz_13"><img src="https://raw.githubusercontent.com/N-VenZ13/N-VenZ13/output/btn-instagram.svg" height="52" alt="Instagram"></a>
@@ -77,5 +77,5 @@ D3 Manajemen Informatika, Politeknik Negeri Sriwijaya (GPA 3.90) - BNSP Certifie
 
 **Projects:** [SIPATEN](https://github.com/N-VenZ13/pegawai-teladan) · [WebGIS PALI](https://github.com/N-VenZ13/clustering-pali) · [Smart Env Monitor](https://github.com/N-VenZ13/FullStackDhtApp) · [Smart Power Monitor](https://github.com/N-VenZ13/SistemMonitoringListrik) · [AquaSmart (YOLO + IoT)](https://github.com/N-VenZ13/Yolo-smart-gabus-detection)
 
-**Contact:** [venz13.com](https://venz13.com) · [LinkedIn](https://www.linkedin.com/in/novendri-noven) · novendriplg@gmail.com
+**Contact:** [venz13.vercel.app](https://venz13.vercel.app) · [LinkedIn](https://www.linkedin.com/in/novendri-noven) · novendriplg@gmail.com
 </details>
